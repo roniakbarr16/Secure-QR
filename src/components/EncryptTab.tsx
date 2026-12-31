@@ -210,7 +210,6 @@ export default function EncryptTab({ onQrGenerated, onSendToDecrypt }: EncryptTa
             <>
               <QrCard
                 dataUrl={qrDataUrl}
-                payload={result.payload}
                 onSendToDecrypt={() => onSendToDecrypt({ payload: result.payload, dataUrl: qrDataUrl })}
               />
 

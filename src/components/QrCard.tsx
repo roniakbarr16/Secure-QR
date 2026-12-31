@@ -1,33 +1,18 @@
-import { ArrowRight, Check, Copy, Download } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowRight, Download } from 'lucide-react';
 
 interface QrCardProps {
   dataUrl: string;
-  payload: string;
   caption?: string;
   filename?: string;
-  onSendToDecrypt?: (payload: string) => void;
+  onSendToDecrypt?: () => void;
 }
 
 export default function QrCard({
   dataUrl,
-  payload,
   caption = 'Secure QR · AES-256-CBC',
   filename = 'secure-qr-aes256.png',
   onSendToDecrypt,
 }: QrCardProps) {
-  const [copied, setCopied] = useState(false);
-
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(payload);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
-  }
-
   function handleDownload() {
     const a = document.createElement('a');
     a.href = dataUrl;
@@ -47,15 +32,11 @@ export default function QrCard({
           <Download size={14} />
           Download PNG
         </button>
-        <button type="button" className="btn btn-sm" onClick={handleCopy}>
-          {copied ? <Check size={14} /> : <Copy size={14} />}
-          {copied ? 'Payload Copied' : 'Copy Payload'}
-        </button>
         {onSendToDecrypt && (
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={() => onSendToDecrypt(payload)}
+            onClick={onSendToDecrypt}
           >
             Test in Decrypt Tab
             <ArrowRight size={14} />

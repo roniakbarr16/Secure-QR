@@ -25,7 +25,7 @@ Ketika Secure QR Code dipindai menggunakan kamera HP atau scanner QR biasa, hasi
   - Mendukung 2 mode kunci 256-bit: **Passphrase** (teks bebas) dan **Raw Hex (64 karakter)**.
   - Indikator kekuatan key (*entropy estimation*) serta tombol tampil/sembunyikan key.
   - Generasi gambar QR Code PNG resolusi tajam (skala integer ≥ 4 px/modul) dengan bingkai putih (*quiet zone*) agar mudah dipindai kamera maupun dibaca ulang via upload gambar.
-  - Tombol **Download PNG**, **Copy Payload**, dan shortcut **Test in Decrypt Tab**.
+  - Tombol **Download PNG** dan shortcut **Test in Decrypt Tab**.
   - **AES-256 Process Inspector:** visualisasi interaktif matriks state **4×4 heksadesimal** blok pertama dari tahap *Input*, *Initial AddRoundKey*, hingga **Ronde 1–14**.
 - **Dekripsi Secure QR Code (`Decrypt`):**
   - **Auto-Load dari Tab Encrypt:** QR Code dan payload `SQR1:...` hasil enkripsi otomatis diteruskan secara langsung di dalam kode saat berpindah ke tab **Decrypt** (tanpa perlu salin-tempel manual).
@@ -81,8 +81,7 @@ Aplikasi ini menerapkan **1 layer enkripsi simetris murni** menggunakan **AES-25
 5. Pada panel **QR Output**, Anda dapat:
    - Memindai QR langsung memakai kamera HP biasa untuk membuktikan isi QR hanya berupa ciphertext acak `SQR1:...`.
    - Klik **Download PNG** untuk menyimpan gambar QR Code.
-   - Klik **Copy Payload** untuk menyalin string ciphertext.
-   - Klik **Test in Decrypt Tab** untuk langsung mengirim payload ke tab Dekripsi.
+   - Klik **Test in Decrypt Tab** untuk langsung membuka QR tersebut di tab Dekripsi.
    - Klik **Open Inspector** di panel **AES-256 Process Inspector** untuk melihat matriks 4×4 tiap ronde (Ronde 0–14).
 
 ### 2. Dekripsi Secure QR Code (`Decrypt`)
@@ -187,7 +186,7 @@ Secure-QR/
     │   ├── EncryptTab.tsx      # Halaman Enkripsi & generasi QR
     │   ├── DecryptTab.tsx      # Halaman Dekripsi (Auto-Load, Upload Image, Multi-Camera Live)
     │   ├── AesTraceModal.tsx   # Inspektor matriks state 4×4 (Ronde 0–14)
-    │   ├── QrCard.tsx          # Kartu pratinjau QR PNG + Download/Copy/Handoff
+    │   ├── QrCard.tsx          # Kartu pratinjau QR PNG + Download & Handoff ke Decrypt
     │   └── __tests__/
     └── test/
         ├── setup.ts
