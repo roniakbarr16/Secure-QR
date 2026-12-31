@@ -6,6 +6,11 @@ import EncryptTab from './components/EncryptTab';
 type TabId = 'encrypt' | 'decrypt';
 type Theme = 'light' | 'dark';
 
+export interface GeneratedQrArtifact {
+  payload: string;
+  dataUrl: string;
+}
+
 const THEME_STORAGE_KEY = 'secure-qr-theme';
 
 function getInitialTheme(): Theme {
@@ -26,7 +31,7 @@ function getInitialTheme(): Theme {
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('encrypt');
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
-  const [sharedPayload, setSharedPayload] = useState('');
+  const [generatedQr, setGeneratedQr] = useState<GeneratedQrArtifact | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -37,13 +42,17 @@ export default function App() {
     }
   }, [theme]);
 
-  const handleSendToDecrypt = useCallback((payload: string) => {
-    setSharedPayload(payload);
+  const handleQrGenerated = useCallback((qr: GeneratedQrArtifact) => {
+    setGeneratedQr(qr);
+  }, []);
+
+  const handleSendToDecrypt = useCallback((qr: GeneratedQrArtifact) => {
+    setGeneratedQr(qr);
     setActiveTab('decrypt');
   }, []);
 
-  const handleConsumePayload = useCallback(() => {
-    setSharedPayload('');
+  const handleClearGeneratedQr = useCallback(() => {
+    setGeneratedQr(null);
   }, []);
 
   return (
@@ -98,11 +107,16 @@ export default function App() {
       </header>
 
       <main className="main-container">
-        {activeTab === 'encrypt' && <EncryptTab onSendToDecrypt={handleSendToDecrypt} />}
+        {activeTab === 'encrypt' && (
+          <EncryptTab
+            onQrGenerated={handleQrGenerated}
+            onSendToDecrypt={handleSendToDecrypt}
+          />
+        )}
         {activeTab === 'decrypt' && (
           <DecryptTab
-            initialPayload={sharedPayload}
-            onConsumeInitialPayload={handleConsumePayload}
+            autoLoadedQr={generatedQr}
+            onClearAutoLoadedQr={handleClearGeneratedQr}
           />
         )}
       </main>

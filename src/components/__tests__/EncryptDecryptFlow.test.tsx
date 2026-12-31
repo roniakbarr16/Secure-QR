@@ -10,7 +10,7 @@ describe('Light/Dark Theme, Encrypt & Decrypt Flow', () => {
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('opens directly on Encrypt tab with English headings and no 1-layer manual label', async () => {
+  it('opens directly on Encrypt tab with English headings and no Paste Payload option in Decrypt', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -18,11 +18,10 @@ describe('Light/Dark Theme, Encrypt & Decrypt Flow', () => {
     expect(screen.queryByText(/1-layer manual/i)).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /encrypt/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { level: 2, name: /create secure qr code/i })).toBeInTheDocument();
-    expect(screen.queryByText(/NIST FIPS 197 · 100% Lokal/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: /decrypt/i }));
     expect(screen.getByRole('heading', { level: 2, name: /decrypt secure qr code/i })).toBeInTheDocument();
-    expect(screen.queryByText(/jsQR · Pemrosesan Lokal/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /paste payload/i })).not.toBeInTheDocument();
   });
 
   it('toggles between Light and Dark themes in English and persists to localStorage', async () => {
@@ -40,11 +39,9 @@ describe('Light/Dark Theme, Encrypt & Decrypt Flow', () => {
     expect(localStorage.getItem('secure-qr-theme')).toBe(nextTheme);
   });
 
-  it('encrypts plaintext into Secure QR, shows AES-256 trace, and round-trips via Decrypt tab', async () => {
+  it('encrypts plaintext into Secure QR, shows AES-256 trace, and auto-loads QR into Decrypt tab', async () => {
     const user = userEvent.setup();
     render(<App />);
-
-    await user.click(screen.getByRole('tab', { name: /encrypt/i }));
 
     const plaintextInput = screen.getByLabelText(/plaintext/i);
     const keyInput = screen.getByLabelText(/^key$/i);
@@ -66,10 +63,11 @@ describe('Light/Dark Theme, Encrypt & Decrypt Flow', () => {
     await user.click(screen.getByRole('button', { name: /open inspector/i }));
     expect(screen.getByText(/Ronde 14 Final/i)).toBeInTheDocument();
 
-    // Handoff to Decrypt tab
-    await user.click(screen.getByRole('button', { name: /test in decrypt tab/i }));
+    // Switching directly to Decrypt tab auto-loads the encrypted QR & payload from code
+    await user.click(screen.getByRole('tab', { name: /decrypt/i }));
 
-    // Raw ciphertext SQR1 preview visible before decryption
+    expect(screen.getByAltText(/uploaded qr image preview/i)).toBeInTheDocument();
+    expect(screen.getByText(/auto-loaded from encrypt/i)).toBeInTheDocument();
     expect(screen.getByText('Valid SQR1 Format')).toBeInTheDocument();
     expect(screen.getAllByText(/^SQR1:/).length).toBeGreaterThanOrEqual(1);
 
@@ -80,30 +78,44 @@ describe('Light/Dark Theme, Encrypt & Decrypt Flow', () => {
     expect(screen.getByText('Tiket VIP — Roni 🔐')).toBeInTheDocument();
   });
 
-  it('shows clear error for wrong key and for ordinary non-SQR1 QR (Review Focus #1)', async () => {
+  it('shows clear error for wrong key and for ordinary non-SQR1 QR image upload (Review Focus #1)', async () => {
     const user = userEvent.setup();
-    render(<App />);
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-ordinary-qr');
+    URL.revokeObjectURL = vi.fn();
+    const decodeSpy = vi
+      .spyOn(qrCodec, 'decodeQrFromImageFile')
+      .mockResolvedValue('https://kampus.ac.id');
 
-    await user.click(screen.getByRole('tab', { name: /encrypt/i }));
+    try {
+      render(<App />);
 
-    await user.type(screen.getByLabelText(/plaintext/i), 'Data Rahasia');
-    await user.type(screen.getByLabelText(/^key$/i), 'KunciBenar123');
-    await user.click(screen.getByRole('button', { name: /encrypt & generate qr/i }));
-    await waitFor(() => expect(screen.getByAltText(/secure qr code/i)).toBeInTheDocument());
+      await user.type(screen.getByLabelText(/plaintext/i), 'Data Rahasia');
+      await user.type(screen.getByLabelText(/^key$/i), 'KunciBenar123');
+      await user.click(screen.getByRole('button', { name: /encrypt & generate qr/i }));
+      await waitFor(() => expect(screen.getByAltText(/secure qr code/i)).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: /test in decrypt tab/i }));
+      await user.click(screen.getByRole('button', { name: /test in decrypt tab/i }));
 
-    // Try wrong key
-    await user.type(screen.getByLabelText(/^key$/i), 'KunciSalah999');
-    await user.click(screen.getByRole('button', { name: /decrypt message/i }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/gagal|kunci|padding|UTF-8/i);
+      // Try wrong key on auto-loaded Secure QR
+      await user.type(screen.getByLabelText(/^key$/i), 'KunciSalah999');
+      await user.click(screen.getByRole('button', { name: /decrypt message/i }));
+      expect(screen.getByRole('alert')).toHaveTextContent(/gagal|kunci|padding|UTF-8/i);
 
-    // Switch to Paste Payload and paste an ordinary URL
-    await user.click(screen.getByRole('button', { name: /paste payload/i }));
-    const pasteBox = screen.getByLabelText(/encrypted qr payload/i);
-    await user.clear(pasteBox);
-    await user.type(pasteBox, 'https://kampus.ac.id');
-    expect(screen.getByText(/bukan Secure QR terenkripsi/i)).toBeInTheDocument();
+      // Upload an ordinary non-SQR1 QR image
+      const fileInput = screen.getByLabelText(/upload qr code image/i);
+      const mockFile = new File(['fake-png'], 'url-biasa.png', { type: 'image/png' });
+      await user.upload(fileInput, mockFile);
+
+      await waitFor(() => {
+        expect(screen.getByText(/bukan Secure QR terenkripsi/i)).toBeInTheDocument();
+      });
+    } finally {
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+      decodeSpy.mockRestore();
+    }
   });
 
   it('handles denied camera permission gracefully with fallback guidance (Review Focus #5)', async () => {

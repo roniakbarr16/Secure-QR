@@ -9,16 +9,18 @@ import {
   type EncryptedPayloadResult,
 } from '../crypto/payload';
 import { generateQrDataUrl } from '../qr/qrCodec';
+import type { GeneratedQrArtifact } from '../App';
 import AesTraceModal from './AesTraceModal';
 import QrCard from './QrCard';
 
 interface EncryptTabProps {
-  onSendToDecrypt: (payload: string) => void;
+  onQrGenerated: (qr: GeneratedQrArtifact) => void;
+  onSendToDecrypt: (qr: GeneratedQrArtifact) => void;
 }
 
 const MAX_BYTES_NOTE_THRESHOLD = RECOMMENDED_PLAINTEXT_CHARS;
 
-export default function EncryptTab({ onSendToDecrypt }: EncryptTabProps) {
+export default function EncryptTab({ onQrGenerated, onSendToDecrypt }: EncryptTabProps) {
   const [plaintext, setPlaintext] = useState('');
   const [keyMode, setKeyMode] = useState<KeyMode>('passphrase');
   const [keyInput, setKeyInput] = useState('');
@@ -42,6 +44,7 @@ export default function EncryptTab({ onSendToDecrypt }: EncryptTabProps) {
       const dataUrl = await generateQrDataUrl(enc.payload, { width: 320, margin: 4 });
       setResult(enc);
       setQrDataUrl(dataUrl);
+      onQrGenerated({ payload: enc.payload, dataUrl });
     } catch (err) {
       setResult(null);
       setQrDataUrl(null);
@@ -208,7 +211,7 @@ export default function EncryptTab({ onSendToDecrypt }: EncryptTabProps) {
               <QrCard
                 dataUrl={qrDataUrl}
                 payload={result.payload}
-                onSendToDecrypt={onSendToDecrypt}
+                onSendToDecrypt={() => onSendToDecrypt({ payload: result.payload, dataUrl: qrDataUrl })}
               />
 
               <div className="metrics-grid">

@@ -4,7 +4,6 @@ import {
   CameraOff,
   Check,
   CheckCircle2,
-  ClipboardPaste,
   Copy,
   Eye,
   EyeOff,
@@ -15,6 +14,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
+import type { GeneratedQrArtifact } from '../App';
 import type { KeyMode } from '../crypto/keyUtils';
 import {
   decryptFromQrPayload,
@@ -23,19 +23,16 @@ import {
 } from '../crypto/payload';
 import { decodeQrFromImageData, decodeQrFromImageFile } from '../qr/qrCodec';
 
-type InputSource = 'upload' | 'camera' | 'paste';
+type InputSource = 'upload' | 'camera';
 
 interface DecryptTabProps {
-  initialPayload: string;
-  onConsumeInitialPayload: () => void;
+  autoLoadedQr: GeneratedQrArtifact | null;
+  onClearAutoLoadedQr: () => void;
 }
 
-export default function DecryptTab({
-  initialPayload,
-  onConsumeInitialPayload,
-}: DecryptTabProps) {
+export default function DecryptTab({ autoLoadedQr, onClearAutoLoadedQr }: DecryptTabProps) {
   const [source, setSource] = useState<InputSource>('upload');
-  const [rawQrContent, setRawQrContent] = useState('');
+  const [rawQrContent, setRawQrContent] = useState(() => autoLoadedQr?.payload ?? '');
   const [keyMode, setKeyMode] = useState<KeyMode>('passphrase');
   const [keyInput, setKeyInput] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -48,8 +45,16 @@ export default function DecryptTab({
   const [decryptError, setDecryptError] = useState<string | null>(null);
   const [decrypted, setDecrypted] = useState<DecryptedPayloadResult | null>(null);
   const [copied, setCopied] = useState(false);
-  const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
-  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+
+  const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(
+    () => autoLoadedQr?.dataUrl ?? null
+  );
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(() =>
+    autoLoadedQr ? 'secure-qr-aes256.png' : null
+  );
+  const [isAutoLoadedPreview, setIsAutoLoadedPreview] = useState<boolean>(() =>
+    Boolean(autoLoadedQr)
+  );
   const [cameraSnapshotUrl, setCameraSnapshotUrl] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -57,19 +62,27 @@ export default function DecryptTab({
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const cameraSessionRef = useRef(0);
-  const previewUrlRef = useRef<string | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (initialPayload) {
-      setRawQrContent(initialPayload);
-      setSource('paste');
+    if (autoLoadedQr) {
+      if (objectUrlRef.current) {
+        if (typeof URL.revokeObjectURL === 'function') {
+          URL.revokeObjectURL(objectUrlRef.current);
+        }
+        objectUrlRef.current = null;
+      }
+      setRawQrContent(autoLoadedQr.payload);
+      setUploadedPreviewUrl(autoLoadedQr.dataUrl);
+      setUploadedFileName('secure-qr-aes256.png');
+      setIsAutoLoadedPreview(true);
+      setSource('upload');
       setDecrypted(null);
       setDecryptError(null);
       setScanError(null);
-      onConsumeInitialPayload();
     }
-  }, [initialPayload, onConsumeInitialPayload]);
+  }, [autoLoadedQr]);
 
   function stopCamera() {
     cameraSessionRef.current += 1;
@@ -88,24 +101,26 @@ export default function DecryptTab({
   }
 
   function clearUploadedPreview() {
-    if (previewUrlRef.current) {
+    if (objectUrlRef.current) {
       if (typeof URL.revokeObjectURL === 'function') {
-        URL.revokeObjectURL(previewUrlRef.current);
+        URL.revokeObjectURL(objectUrlRef.current);
       }
-      previewUrlRef.current = null;
+      objectUrlRef.current = null;
     }
     setUploadedPreviewUrl(null);
     setUploadedFileName(null);
+    setIsAutoLoadedPreview(false);
+    onClearAutoLoadedQr();
   }
 
   useEffect(() => {
     return () => {
       stopCamera();
-      if (previewUrlRef.current) {
+      if (objectUrlRef.current) {
         if (typeof URL.revokeObjectURL === 'function') {
-          URL.revokeObjectURL(previewUrlRef.current);
+          URL.revokeObjectURL(objectUrlRef.current);
         }
-        previewUrlRef.current = null;
+        objectUrlRef.current = null;
       }
     };
   }, []);
@@ -191,7 +206,7 @@ export default function DecryptTab({
 
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
       setScanError(
-        'Akses kamera tidak tersedia di browser ini (pastikan membuka via localhost/HTTPS). Silakan gunakan mode Upload Image atau Paste Payload.'
+        'Akses kamera tidak tersedia di browser ini (pastikan membuka via localhost/HTTPS). Silakan gunakan mode Upload Image.'
       );
       return;
     }
@@ -257,15 +272,15 @@ export default function DecryptTab({
       const errName = err instanceof Error ? err.name : '';
       if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
         setScanError(
-          'Izin kamera ditolak oleh browser. Izinkan akses kamera atau gunakan mode cadangan Upload Image / Paste Payload.'
+          'Izin kamera ditolak oleh browser. Izinkan akses kamera atau gunakan mode Upload Image.'
         );
       } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
         setScanError(
-          'Kamera tidak ditemukan pada perangkat ini. Silakan gunakan mode Upload Image atau Paste Payload.'
+          'Kamera tidak ditemukan pada perangkat ini. Silakan gunakan mode Upload Image.'
         );
       } else {
         setScanError(
-          'Kamera tidak dapat dimulai saat ini. Gunakan mode Upload Image atau Paste Payload sebagai alternatif.'
+          'Kamera tidak dapat dimulai saat ini. Gunakan mode Upload Image sebagai alternatif.'
         );
       }
     }
@@ -289,13 +304,16 @@ export default function DecryptTab({
     setDecryptError(null);
     setDecrypted(null);
 
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
+    if (objectUrlRef.current) {
+      if (typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(objectUrlRef.current);
+      }
     }
     const nextPreviewUrl = URL.createObjectURL(file);
-    previewUrlRef.current = nextPreviewUrl;
+    objectUrlRef.current = nextPreviewUrl;
     setUploadedPreviewUrl(nextPreviewUrl);
     setUploadedFileName(file.name);
+    setIsAutoLoadedPreview(false);
 
     try {
       const decoded = await decodeQrFromImageFile(file);
@@ -365,8 +383,8 @@ export default function DecryptTab({
         <div>
           <h2 className="page-title">Decrypt Secure QR Code</h2>
           <p className="page-subtitle">
-            Pindai QR melalui upload gambar, kamera live, atau tempel payload mentah untuk melihat
-            ciphertext dan mendekripsi pesan asli secara offline.
+            Hasil QR dari tab Encrypt otomatis dimuat ke sini, atau pindai QR lain melalui Upload
+            Image dan Live Camera secara lokal.
           </p>
         </div>
       </div>
@@ -402,18 +420,6 @@ export default function DecryptTab({
                 <Camera size={13} />
                 Live Camera
               </button>
-              <button
-                type="button"
-                className={source === 'paste' ? 'active' : ''}
-                onClick={() => {
-                  stopCamera();
-                  setSource('paste');
-                  setScanError(null);
-                }}
-              >
-                <ClipboardPaste size={13} />
-                Paste Payload
-              </button>
             </div>
           </div>
 
@@ -443,7 +449,11 @@ export default function DecryptTab({
                       {uploadedFileName}
                     </span>
                     <span className={`pill ${scanError ? 'pill-warning' : 'pill-success'}`}>
-                      {scanError ? 'QR Not Detected' : 'Image Uploaded & Scanned'}
+                      {scanError
+                        ? 'QR Not Detected'
+                        : isAutoLoadedPreview
+                          ? 'Auto-loaded from Encrypt'
+                          : 'Image Uploaded & Scanned'}
                     </span>
                   </div>
                   <div className="row" style={{ justifyContent: 'center' }}>
@@ -599,23 +609,6 @@ export default function DecryptTab({
                   </>
                 )}
               </div>
-            </div>
-          )}
-
-          {source === 'paste' && (
-            <div className="field">
-              <label htmlFor="paste-payload-input">Encrypted QR Payload (SQR1:...)</label>
-              <textarea
-                id="paste-payload-input"
-                className="textarea mono"
-                placeholder="Tempelkan payload SQR1:... hasil enkripsi atau hasil scan mentah di sini..."
-                value={rawQrContent}
-                onChange={(e) => {
-                  setRawQrContent(e.target.value);
-                  setDecrypted(null);
-                  setDecryptError(null);
-                }}
-              />
             </div>
           )}
 

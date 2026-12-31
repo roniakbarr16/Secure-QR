@@ -28,9 +28,9 @@ Ketika Secure QR Code dipindai menggunakan kamera HP atau scanner QR biasa, hasi
   - Tombol **Download PNG**, **Copy Payload**, dan shortcut **Test in Decrypt Tab**.
   - **AES-256 Process Inspector:** visualisasi interaktif matriks state **4×4 heksadesimal** blok pertama dari tahap *Input*, *Initial AddRoundKey*, hingga **Ronde 1–14**.
 - **Dekripsi Secure QR Code (`Decrypt`):**
+  - **Auto-Load dari Tab Encrypt:** QR Code dan payload `SQR1:...` hasil enkripsi otomatis diteruskan secara langsung di dalam kode saat berpindah ke tab **Decrypt** (tanpa perlu salin-tempel manual).
   - **Upload Image:** pilih atau *drag-and-drop* file PNG/JPG/WebP dengan pratinjau gambar QR langsung di kotak unggah beserta tombol ganti/hapus gambar.
   - **Live Camera:** pemindaian QR langsung dari kamera laptop/HP, mendukung **pemilihan kamera bawaan maupun kamera USB/eksternal** (*dropdown Select Camera* & tombol *Switch Camera*), serta **snapshot otomatis** saat QR berhasil terpindai.
-  - **Paste Payload:** tempelkan string `SQR1:...` secara manual sebagai alternatif cepat.
   - Menampilkan **Raw QR Content (Ciphertext)** dan **IV (Hex)** terlebih dahulu sebelum didekripsi.
   - Penolakan otomatis untuk QR biasa (non-`SQR1:`), key yang salah, maupun ciphertext yang dimodifikasi/rusak.
 - **Tema 2 Mode (`Light` / `Dark`):**
@@ -86,11 +86,10 @@ Aplikasi ini menerapkan **1 layer enkripsi simetris murni** menggunakan **AES-25
    - Klik **Open Inspector** di panel **AES-256 Process Inspector** untuk melihat matriks 4×4 tiap ronde (Ronde 0–14).
 
 ### 2. Dekripsi Secure QR Code (`Decrypt`)
-1. Buka tab **Decrypt**.
-2. Pilih salah satu dari 3 sumber input pada panel **QR Code Source**:
+1. Buka tab **Decrypt** (jika baru saja mengenkripsi di tab **Encrypt**, gambar QR dan payload `SQR1:...` otomatis langsung termuat dengan status **Auto-loaded from Encrypt**).
+2. Untuk menguji QR Code lain, pilih sumber input pada panel **QR Code Source**:
    - **Upload Image:** klik atau tarik file gambar QR (`.png`, `.jpg`, `.webp`) ke kotak unggah. Pratinjau gambar QR akan langsung tampil bersama status pembacaan.
    - **Live Camera:** klik **Start Camera**, arahkan QR Code ke kotak pemindai. Jika menggunakan webcam USB/eksternal, pilih perangkat kamera dari dropdown **Select Camera** atau klik **Switch Camera**. Saat QR terbaca, kamera berhenti otomatis dan menampilkan **snapshot tangkapan QR**.
-   - **Paste Payload:** tempelkan string `SQR1:...` secara manual.
 3. Periksa isi mentah ciphertext (`SQR1:...`) dan IV yang terdeteksi di bagian **Raw QR Content (Ciphertext)**.
 4. Pada panel **Decrypt Message (AES-256-CBC)**, pilih mode kunci yang sama (`Passphrase` atau `Raw Hex (64)`), masukkan **Key**, lalu klik **Decrypt Message**.
 5. Jika key sesuai, teks asli akan muncul pada kolom **Decrypted Plaintext** dan dapat disalin dengan tombol **Copy Plaintext**.
@@ -186,7 +185,7 @@ Secure-QR/
     │   └── __tests__/
     ├── components/
     │   ├── EncryptTab.tsx      # Halaman Enkripsi & generasi QR
-    │   ├── DecryptTab.tsx      # Halaman Dekripsi (Upload, Multi-Camera Live, Paste)
+    │   ├── DecryptTab.tsx      # Halaman Dekripsi (Auto-Load, Upload Image, Multi-Camera Live)
     │   ├── AesTraceModal.tsx   # Inspektor matriks state 4×4 (Ronde 0–14)
     │   ├── QrCard.tsx          # Kartu pratinjau QR PNG + Download/Copy/Handoff
     │   └── __tests__/
